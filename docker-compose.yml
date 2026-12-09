@@ -1,0 +1,39 @@
+# Two containers that work together: MongoDB and the scraper.
+# Start both with:   docker compose up -d --build
+# Stop both with:    docker compose stop
+
+services:
+
+  mongo:
+    image: mongo:8.0                      # official MongoDB image from Docker Hub
+    container_name: npci-mongo
+    restart: unless-stopped               # come back after a crash or a reboot
+    ports:
+      - "127.0.0.1:27017:27017"           # so Compass on your PC can connect (only from this PC)
+    volumes:
+      - mongo-data:/data/db               # keep the database when the container is removed
+    healthcheck:                          # "is MongoDB ready yet?" - checked every 5 s
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  scraper:
+    build: .                              # build the image from the Dockerfile in this folder
+    container_name: npci-scraper
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy        # don't start until MongoDB answers the ping
+    environment:
+      MONGO_URI: mongodb://mongo:27017    # "mongo" = the service above, found by name
+      MONGO_DB: npci
+      MONGO_COLLECTION: circulars
+      INTERVAL_MINUTES: "60"
+      DOWNLOAD_PDFS: "true"
+    volumes:
+      - ./downloads:/app/downloads        # PDFs land in the downloads folder on your PC
+    shm_size: "1gb"                       # Chromium needs more shared memory than Docker's 64 MB default
+
+volumes:
+  mongo-data:                             # a named storage area Docker manages for MongoDB

@@ -1,0 +1,9 @@
+# Things Docker should NOT copy into the image when building.
+downloads/
+docs/
+tests/
+.env
+__pycache__/
+**/__pycache__/
+.pytest_cache/
+*.pyc
